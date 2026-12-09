@@ -23,7 +23,7 @@ install_claude() {
     curl -fsSL "$REPO_RAW_URL/claude/commands/$cmd.md" -o "$claude_dir/commands/$cmd.md"
   done
 
-  for agent in yagni-worker diff-reviewer; do
+  for agent in yagni-worker diff-reviewer cold-eyes-reviewer; do
     curl -fsSL "$REPO_RAW_URL/claude/agents/$agent.md" -o "$claude_dir/agents/$agent.md"
   done
   echo "Claude Code commands & agents installed to $claude_dir"

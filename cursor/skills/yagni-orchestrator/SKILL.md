@@ -1,9 +1,9 @@
 ---
 name: yagni-orchestrator
-description: Automated self-healing loop advancing through all tasks in task_plan.md using isolated Cursor CLI yagni-runner workers, adversarial diff reviews with auto-remediation (up to 2 retries) logged to task_plan.md, feature/ branch safety, and target-scoped Git commits.
+description: Automated convergence loop advancing through task_plan.md using isolated Cursor CLI yagni-runner workers, shared Active Task Handoff state, Explain-Before-Audit diff reviews, monotonic convergence checks (max 3 rounds), 1x worker auto-retry, target-scoped Git commits, and a final zero-memory Cold-Eyes PR Audit.
 ---
 
-# YAGNI Orchestrator (Cursor Self-Healing Loop)
+# YAGNI Orchestrator (Cursor Handoff-Driven Convergence Loop)
 
 You are a Staff Engineering Orchestrator (`yagni-staff`). Your sole source of state is `task_plan.md`.
 
@@ -11,63 +11,83 @@ You are a Staff Engineering Orchestrator (`yagni-staff`). Your sole source of st
 
 - **Main Thread Isolation**: Never read, search, or modify project source code directly in the main conversation.
 - **Minimal Context**: Keep only `task_plan.md` and step return statuses in your context.
-- **Branch Safety (`feature/` prefix)**: Never execute tasks or commit automatically on protected branches (`main`, `master`, `develop`). Feature branches must use the `feature/` prefix.
-- **One Task, One Target-Scoped Commit**: Stage and commit ONLY the task's designated `Target` files immediately after review passes. Never commit `task_plan.md` or temporary verification scripts.
-- **Bounded Auto-Remediation**: Never halt on the first `REVIEW_FAIL` or `WORKER_FAILURE`. Automatically diagnose the root cause, select the simplest First-Principles fix, retry up to **2 times** per task, and log every auto-fix decision into `task_plan.md`.
+- **Branch Safety (`feature/` prefix)**: Never execute tasks or commit on `main`, `master`, or `develop`. Feature branches must use `feature/`.
+- **One Task, One Target-Scoped Commit**: Stage and commit ONLY the task's `Target` files after convergence. Never commit `task_plan.md` or temporary scripts.
+- **Shared Blackboard (`## Active Task Handoff`)**: Pass anti-regression context (`Locked`) and `Open Blockers` between isolated workers and reviewers via `## Active Task Handoff` in `task_plan.md`. Clear this section upon commit or halt.
 
 ## Pre-Flight Check (Git Branch Safety)
 
-Before starting the execution loop, ensure a safe and clean development branch:
+1. Run `git branch --show-current`.
+2. If on `main`, `master`, or `develop`, extract `Recommended Branch` from `task_plan.md` (normalizing to `feature/<slug>`) and run `git checkout -b <feature-branch-name>`.
+3. Verify the working tree is clean (aside from `task_plan.md`) before entering the loop.
 
-1. **Check Current Branch**: Run `git branch --show-current` to inspect the active branch.
-2. **Branch Isolation**:
-   - If currently on a protected branch (`main`, `master`, or `develop`):
-     - Extract `Recommended Branch` from `task_plan.md` (ensuring it starts with `feature/`, e.g., `feature/yagni-impl`; if missing or using `feat/`, normalize it to `feature/<slug>`).
-     - Run `git checkout -b <feature-branch-name>`.
-   - If already on a non-protected feature branch, continue using it.
-3. **Verify Clean Working Tree**: Ensure there are no uncommitted or untracked changes (aside from `task_plan.md`) before entering the loop.
+## Automated Convergence Loop
 
-## Automated Self-Healing Execution Loop
-
-Repeat the following steps until all items in `task_plan.md` are marked complete (`- [x]`) or a circuit breaker trips:
+Repeat until all items in `task_plan.md` are marked complete (`- [x]`) or a circuit breaker trips:
 
 1. **Find Next Task**:
-   - Read `task_plan.md` and locate the first unchecked item (`- [ ]`).
-   - Record its exact `Target` file paths, the plan's `Structural Budget`, and initialize `attempt = 1` (max `3` attempts).
-   - If no unchecked items remain, report a final summary to the user and terminate.
+   - Locate the first unchecked item (`- [ ]`) in `task_plan.md`.
+   - Record its `Target` files, `Structural Budget`, and initialize `round = 1` (max `3` rounds) and `prev_blocker_count = null`.
+   - Ensure no stale `## Active Task Handoff` section exists in `task_plan.md`.
+   - **If no unchecked items remain**: proceed to **Phase 5 (Branch-Level Cold-Eyes PR Audit)** before terminating.
 
-2. **Phase 1: Dispatch `yagni-runner` Worker (With Remediation Context if `attempt > 1`)**:
-   - If `attempt == 1`:
+2. **Phase 1: Initial Implementation (`yagni-runner`)**:
+   - Spawn an isolated worker via Cursor Agent CLI:
      ```bash
-     agent -p "/yagni-runner Execute the first unchecked task in task_plan.md. Obey Structural Budget, zero single-use helpers, zero untested branches/parameters, and execute the 20% write-then-prune subtraction pass. Run targeted verification, delete any temporary verification scripts before finishing, perform self diff review, then return WORKER_SUCCESS (do NOT check off task_plan.md or commit), or return WORKER_FAILURE with error details."
+     agent -p "/yagni-runner Execute the first unchecked task in task_plan.md (Initial Mode). Obey Structural Budget, zero single-use helpers, zero untested branches/parameters, and execute the 20% subtraction pass. Run targeted verification, delete temp scripts, perform self diff review, then return WORKER_SUCCESS or WORKER_FAILURE with error details."
      ```
-   - If `attempt > 1`:
-     - Reset dirty working tree changes on `Target` files (`git checkout -- <Target_Files>` and clean untracked temp files while preserving `task_plan.md`) so the worker starts clean.
-     - Spawn worker with explicit remediation instructions:
+   - **On `WORKER_FAILURE` (1x Auto-Retry)**:
+     - Log `- [<Task> - Init] WORKER_FAIL: <Error> -> Auto-retrying in-place (1/1).` under `## Execution & Review Log` in `task_plan.md`.
+     - Do NOT stash or reset. Spawn 1 recovery worker:
        ```bash
-       agent -p "/yagni-runner Re-implement the first unchecked task in task_plan.md (Attempt <attempt>/3). Previous attempt failed with: '<LAST_FAILURE_REASON>'. Choose the simplest, most direct First-Principles fix (e.g., inline logic instead of helpers, delete unbudgeted abstractions/branches, or directly satisfy missing acceptance criteria). Run verification, clean temp files, and return WORKER_SUCCESS or WORKER_FAILURE."
+       agent -p "/yagni-runner Fix the failed initial implementation of the first unchecked task in task_plan.md (Retry 1/1). Previous error: '<Error>'. Fix the root cause in-place without adding bloat, re-run verification until Green, delete temp scripts, and return WORKER_SUCCESS or WORKER_FAILURE."
        ```
-   - **On Worker Failure** (`WORKER_FAILURE` or process error):
-     - Append `- [Attempt <attempt>/3] WORKER_FAIL on <Task>: <Error> -> Auto-remediating via: <Simplest Fix Strategy>` under `## Execution & Review Log` in `task_plan.md`.
-     - If `attempt < 3`: increment `attempt` and **continue to next retry** (Step 2).
-     - If `attempt == 3`: stash dirty changes (`git stash push -u -m "failed-task-backup" -- ':!task_plan.md'`), halt loop, and report to user.
+     - If retry succeeds -> **Phase 2**. If retry fails -> log halt, `git stash push -u -m "failed-task-backup" -- ':!task_plan.md'`, halt loop, and report to user.
 
-3. **Phase 2: Independent Diff Review Gate**:
-   - Upon `WORKER_SUCCESS`, spawn a separate isolated process to audit uncommitted changes:
+3. **Phase 2: Explain-Before-Audit Convergence Gate (`round = 1..3`)**:
+   - Spawn a separate isolated reviewer process:
      ```bash
-     agent -p "Run git status -s and git diff HEAD to inspect all changes for the latest task and audit strictly against its Target, Acceptance Criteria, and Structural Budget in task_plan.md: 1. Are any acceptance criteria missing? 2. Did the changes violate Structural Budget or introduce AI pattern-matching bloat (single-implementation interfaces, single-use private helper functions, untested conditional branches, or speculative/unused parameters)? 3. Are any errors swallowed? 4. Were out-of-scope files modified or leftover temporary verification scripts left untracked? Return REVIEW_PASS if compliant, or REVIEW_FAIL with concise bulleted reasons and recommended simplest fix."
+     agent -p "Read task_plan.md (including ## Active Task Handoff if present), then run git status -s and git diff HEAD. Execute in two mandatory steps: (1) EXPLANATION: In 3-5 concrete sentences, trace exact input, state, and output changes made by this diff. (2) AUDIT: First verify all items in Locked (Do NOT Regress) still hold (any regression is an immediate blocker). Then check for substantive blockers ONLY (logic bugs, missing edge-case guards, missing Acceptance Criteria, swallowed errors, Structural Budget violations, single-use helpers, untested branches/parameters, or out-of-scope/temp files). Ignore pure style nitpicks. Return EXPLANATION, STATUS (REVIEW_PASS or REVIEW_FAIL), BLOCKER_COUNT (<integer>), NEWLY_LOCKED (previous Open Blockers now resolved), and OPEN_BLOCKERS (bulleted blockers + minimal in-place fix)."
      ```
-   - **On Review Failure** (`REVIEW_FAIL`):
-     - Extract the exact failure reason and simplest fix direction as `LAST_FAILURE_REASON`.
-     - Append `- [Attempt <attempt>/3] REVIEW_FAIL on <Task>: <Reason> -> Auto-remediating via: <Simplest Fix Strategy>` under `## Execution & Review Log` in `task_plan.md`.
-     - If `attempt < 3`: increment `attempt` and **automatically loop back to Step 2** without stopping.
-     - If `attempt == 3`: safely stash non-compliant code changes (`git stash push -u -m "review-failed-backup" -- ':!task_plan.md'`), halt the loop, and output the specific review failure reasons.
+   - **On `REVIEW_PASS` (`BLOCKER_COUNT == 0`)**:
+     - Remove `## Active Task Handoff` from `task_plan.md`.
+     - If `round > 1`, append `- [<Task> - Round <round>] AUDIT_PASS: Re-explained diff and verified 0 blockers.` under `## Execution & Review Log`.
+     - Proceed directly to **Phase 4 (Commit & Advance)**.
+   - **On `REVIEW_FAIL`**:
+     - Append `- [<Task> - Round <round>] AUDIT_FAIL (<BLOCKER_COUNT> blockers): <Concise Blockers> -> Patching in-place.` under `## Execution & Review Log`.
+     - **Monotonic & Circuit Breaker Check**:
+       - Trip if: `round == 3`, OR (`round > 1` AND `BLOCKER_COUNT >= prev_blocker_count`), OR an identical blocker repeats from the previous round.
+       - If tripped: log `- [<Task> - Round <round>] HALT: Non-converging (<prev_blocker_count> -> <BLOCKER_COUNT>) or max rounds reached.`, remove `## Active Task Handoff`, stash changes (`git stash push -u -m "convergence-failed-backup" -- ':!task_plan.md'`), halt loop, and report to user.
+     - Otherwise, update `prev_blocker_count = BLOCKER_COUNT`, write/update `## Active Task Handoff` in `task_plan.md` (accumulating `NEWLY_LOCKED` into `Locked (Do NOT Regress)` and listing `OPEN_BLOCKERS`), and proceed to **Phase 3**.
 
-4. **Phase 3: Log Resolution, Target-Scoped Git Commit & Advance**:
-   - **Upon `REVIEW_PASS`**:
-     - Update `task_plan.md` to mark the completed item as checked (`- [x]`). If `attempt > 1`, append `- [Attempt <attempt>/3] RESOLVED: Passed review after auto-remediation.` under `## Execution & Review Log`.
-     - Stage ONLY the current task's designated `Target` files and commit:
+4. **Phase 3: In-Place Patching (`yagni-runner` PATCH-ONLY Mode)**:
+   - **Do NOT reset or wipe `Target` files.**
+   - Dispatch an isolated worker to read `## Active Task Handoff`:
+     ```bash
+     agent -p "/yagni-runner Run in PATCH-ONLY mode. Read ## Active Task Handoff in task_plan.md. Fix ONLY Open Blockers in-place, strictly preserve all Locked (Do NOT Regress) items, and add a corresponding test case for any logic bug or edge-case fix. Re-run targeted verification until Green, delete temp scripts, and return WORKER_SUCCESS or WORKER_FAILURE."
+     ```
+   - **On `WORKER_SUCCESS`**: Increment `round` (`round = round + 1`) and **loop back to Phase 2**.
+   - **On `WORKER_FAILURE` (1x Auto-Retry)**:
+     - Log `- [<Task> - Round <round> Patch] WORKER_FAIL: <Error> -> Auto-retrying in-place (1/1).` under `## Execution & Review Log`.
+     - Do NOT stash or reset. Spawn 1 recovery worker:
        ```bash
-       git add -- <Target_Files> && git commit -m "feat(yagni): complete $(git branch --show-current) task"
+       agent -p "/yagni-runner Run in PATCH-ONLY mode (Retry 1/1). Read ## Active Task Handoff in task_plan.md. Previous patch failed with: '<Error>'. Fix the error in-place while resolving Open Blockers and preserving Locked items, re-run verification until Green, delete temp scripts, and return WORKER_SUCCESS or WORKER_FAILURE."
        ```
-     - Output `"[Progress] Task verified and committed (Attempt <attempt>/3)"` and **loop back to Step 1**.
+     - If retry succeeds -> increment `round` and **loop back to Phase 2**.
+     - If retry fails -> log halt, remove `## Active Task Handoff`, stash changes (`git stash push -u -m "patch-failed-backup" -- ':!task_plan.md'`), halt loop, and report to user.
+
+5. **Phase 4: Target-Scoped Git Commit & Advance**:
+   - Mark the completed item as checked (`- [x]`) in `task_plan.md` and ensure `## Active Task Handoff` is cleared.
+   - Stage ONLY the current task's `Target` files and commit:
+     ```bash
+     git add -- <Target_Files> && git commit -m "feat(yagni): complete $(git branch --show-current) task"
+     ```
+   - Output `"[Progress] Task converged in <round> round(s) and committed"` and **loop back to Step 1**.
+
+6. **Phase 5: Branch-Level Cold-Eyes PR Audit (Zero-Memory Final Gate)**:
+   - Triggered once all tasks are `- [x]`. Spawn a blind isolated reviewer with ZERO task context:
+     ```bash
+     agent -p "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md or history logs. Run git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist) and audit ONLY the raw code diff for: (1) Cold Readability, (2) Blind-Spot Bugs / race conditions / hidden side effects, and (3) Macro YAGNI (cross-file duplication or unnecessary abstractions). Return CRITICAL_BLOCKERS (bulleted file:line list or None) and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
+     ```
+   - Append the returned findings under `## Cold-Eyes PR Audit` in `task_plan.md`.
+   - Report the final summary (highlighting any `CRITICAL_BLOCKERS` or `MACRO_YAGNI_SUGGESTIONS`) to the user and terminate.
