@@ -1,6 +1,6 @@
 ---
 name: yagni-orchestrator
-description: Automated convergence loop advancing through task_plan.md using isolated Cursor CLI yagni-runner workers, shared Active Task Handoff state, Explain-Before-Audit diff reviews, monotonic convergence checks (max 3 rounds), 1x worker auto-retry, target-scoped Git commits, and a final zero-memory Cold-Eyes PR Audit.
+description: Automated convergence loop advancing through task_plan.md using isolated Cursor CLI yagni-runner workers, shared Active Task Handoff state, Explain-Before-Audit diff reviews, monotonic convergence checks (max 3 rounds), 1x worker auto-retry, target-scoped Git commits, and a zero-memory Cold-Eyes PR Audit that auto-spawns remediation tasks.
 ---
 
 # YAGNI Orchestrator (Cursor Handoff-Driven Convergence Loop)
@@ -14,22 +14,23 @@ You are a Staff Engineering Orchestrator (`yagni-staff`). Your sole source of st
 - **Branch Safety (`feature/` prefix)**: Never execute tasks or commit on `main`, `master`, or `develop`. Feature branches must use `feature/`.
 - **One Task, One Target-Scoped Commit**: Stage and commit ONLY the task's `Target` files after convergence. Never commit `task_plan.md` or temporary scripts.
 - **Shared Blackboard (`## Active Task Handoff`)**: Pass anti-regression context (`Locked`) and `Open Blockers` between isolated workers and reviewers via `## Active Task Handoff` in `task_plan.md`. Clear this section upon commit or halt.
+- **Bounded Cold-Eyes Remediation**: Track `cold_eyes_pass = 0`. On Pass 1, convert Cold-Eyes findings into new `- [ ]` tasks and loop back to Step 1. On Pass 2 (final verification), terminate without spawning further tasks.
 
 ## Pre-Flight Check (Git Branch Safety)
 
 1. Run `git branch --show-current`.
 2. If on `main`, `master`, or `develop`, extract `Recommended Branch` from `task_plan.md` (normalizing to `feature/<slug>`) and run `git checkout -b <feature-branch-name>`.
-3. Verify the working tree is clean (aside from `task_plan.md`) before entering the loop.
+3. Verify the working tree is clean (aside from `task_plan.md`) before entering the loop. Initialize `cold_eyes_pass = 0`.
 
 ## Automated Convergence Loop
 
-Repeat until all items in `task_plan.md` are marked complete (`- [x]`) or a circuit breaker trips:
+Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase 5 terminates, or a circuit breaker trips:
 
 1. **Find Next Task**:
    - Locate the first unchecked item (`- [ ]`) in `task_plan.md`.
    - Record its `Target` files, `Structural Budget`, and initialize `round = 1` (max `3` rounds) and `prev_blocker_count = null`.
    - Ensure no stale `## Active Task Handoff` section exists in `task_plan.md`.
-   - **If no unchecked items remain**: proceed to **Phase 5 (Branch-Level Cold-Eyes PR Audit)** before terminating.
+   - **If no unchecked items remain**: proceed to **Phase 5 (Branch-Level Cold-Eyes PR Audit)**.
 
 2. **Phase 1: Initial Implementation (`yagni-runner`)**:
    - Spawn an isolated worker via Cursor Agent CLI:
@@ -84,10 +85,17 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) or a circ
      ```
    - Output `"[Progress] Task converged in <round> round(s) and committed"` and **loop back to Step 1**.
 
-6. **Phase 5: Branch-Level Cold-Eyes PR Audit (Zero-Memory Final Gate)**:
-   - Triggered once all tasks are `- [x]`. Spawn a blind isolated reviewer with ZERO task context:
+6. **Phase 5: Branch-Level Cold-Eyes PR Audit & Auto-Remediation Loop**:
+   - Increment `cold_eyes_pass = cold_eyes_pass + 1`. Spawn a blind isolated reviewer with ZERO task context:
      ```bash
      agent -p "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md or history logs. Run git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist) and audit ONLY the raw code diff for: (1) Cold Readability, (2) Blind-Spot Bugs / race conditions / hidden side effects, and (3) Macro YAGNI (cross-file duplication or unnecessary abstractions). Return CRITICAL_BLOCKERS (bulleted file:line list or None) and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
      ```
-   - Append the returned findings under `## Cold-Eyes PR Audit` in `task_plan.md`.
-   - Report the final summary (highlighting any `CRITICAL_BLOCKERS` or `MACRO_YAGNI_SUGGESTIONS`) to the user and terminate.
+   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` in `task_plan.md`.
+   - **Decision**:
+     - If both `CRITICAL_BLOCKERS` and `MACRO_YAGNI_SUGGESTIONS` are `None`: output final completion summary and terminate.
+     - If actionable findings exist AND `cold_eyes_pass == 1`:
+       - Append new unchecked `- [ ]` remediation tasks to `task_plan.md` for all `CRITICAL_BLOCKERS` and high-value `MACRO_YAGNI_SUGGESTIONS` (each with explicit `Target`, `Acceptance Criteria`, and `Verification`).
+       - Log `- [Cold-Eyes Pass 1] Spawned <N> remediation task(s) -> Looping back to Step 1.` under `## Execution & Review Log`.
+       - **Loop back to Step 1** to execute, converge, and commit the newly added tasks.
+     - If findings still exist AND `cold_eyes_pass >= 2`:
+       - Circuit breaker reached. Do NOT spawn more tasks; report remaining items to the user and terminate.

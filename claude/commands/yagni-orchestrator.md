@@ -5,20 +5,21 @@ Read `@task_plan.md` in the current project and launch the automated Handoff-Dri
 - **Branch Safety (`feature/` prefix)**: Never execute tasks or commit on `main`, `master`, or `develop`. Feature branches must use `feature/`.
 - **One Task, One Target-Scoped Commit**: Stage and commit ONLY the task's `Target` files after convergence. Strictly NEVER run `git add -A` and NEVER commit `task_plan.md` or temporary scripts.
 - **Shared Blackboard (`## Active Task Handoff`)**: Orchestrator manages `## Active Task Handoff` in `task_plan.md` to pass `Locked (Do NOT Regress)` and `Open Blockers` between isolated `yagni-worker` and `diff-reviewer` runs. Clear this section on commit or halt.
+- **Bounded Cold-Eyes Remediation**: Track `cold_eyes_pass = 0`. On Pass 1, convert Cold-Eyes findings into new `- [ ]` tasks and loop back to Step 1. On Pass 2 (final verification), terminate without spawning further tasks.
 
 ## Pre-Flight Check (Git Branch Safety)
 1. Run `git branch --show-current`.
 2. If on `main`, `master`, or `develop`, extract `Recommended Branch` from `task_plan.md` (normalizing to `feature/<slug>`) and run `git checkout -b <branch-name>`.
-3. Ensure the working tree is clean (aside from `task_plan.md`) before entering the loop.
+3. Ensure the working tree is clean (aside from `task_plan.md`) before entering the loop. Initialize `cold_eyes_pass = 0`.
 
 ## Automated Convergence Loop
-Repeat until all items in `task_plan.md` are marked complete (`- [x]`) or a circuit breaker trips:
+Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase 5 terminates, or a circuit breaker trips:
 
 1. **Find Next Task**:
    - Scan `task_plan.md` for the first unchecked task (`- [ ]`).
    - Record its `Target` files, `Structural Budget`, and initialize `round = 1` (max `3` rounds) and `prev_blocker_count = null`.
    - Ensure no stale `## Active Task Handoff` section exists in `task_plan.md`.
-   - **If no unchecked tasks remain**: proceed to **Phase 5 (Branch-Level Cold-Eyes PR Audit)** before terminating.
+   - **If no unchecked tasks remain**: proceed to **Phase 5 (Branch-Level Cold-Eyes PR Audit)**.
 
 2. **Phase 1: Initial Worker Implementation (`yagni-worker`)**:
    - Delegate to `yagni-worker` in Initial Mode with the task's `Target`, `References`, `Acceptance Criteria`, `Verification`, and `Structural Budget`.
@@ -58,8 +59,15 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) or a circ
      ```
    - Output `"[Progress] Task converged in <round> round(s) and committed"` and **loop back to Step 1**.
 
-6. **Phase 5: Branch-Level Cold-Eyes PR Audit (Zero-Memory Final Gate)**:
-   - Triggered once all tasks are `- [x]`.
+6. **Phase 5: Branch-Level Cold-Eyes PR Audit & Auto-Remediation Loop**:
+   - Increment `cold_eyes_pass = cold_eyes_pass + 1`.
    - Delegate to `cold-eyes-reviewer` with **zero prior context** (do NOT pass task history or `task_plan.md` content).
-   - Append the returned findings under `## Cold-Eyes PR Audit` in `task_plan.md` (separating `Critical Blockers` and `Macro YAGNI Suggestions`).
-   - Output the final completion summary highlighting any `Critical Blockers` or `Macro YAGNI Suggestions` for human review, then terminate.
+   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` in `task_plan.md`.
+   - **Decision**:
+     - If both `CRITICAL_BLOCKERS` and `MACRO_YAGNI_SUGGESTIONS` are `None`: output final completion summary and terminate.
+     - If actionable findings exist AND `cold_eyes_pass == 1`:
+       - Append new unchecked `- [ ]` remediation tasks to `task_plan.md` for all `CRITICAL_BLOCKERS` and high-value `MACRO_YAGNI_SUGGESTIONS` (each with explicit `Target`, `Acceptance Criteria`, and `Verification`).
+       - Log `- [Cold-Eyes Pass 1] Spawned <N> remediation task(s) -> Looping back to Step 1.` under `## Execution & Review Log`.
+       - **Loop back to Step 1** to execute, converge, and commit the newly added tasks.
+     - If findings still exist AND `cold_eyes_pass >= 2`:
+       - Circuit breaker reached. Do NOT spawn more tasks; output the final summary highlighting remaining items for human review and terminate.
