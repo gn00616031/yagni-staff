@@ -85,20 +85,20 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
      ```
    - Output `"[Progress] Task converged in <round> round(s) and committed"` and **loop back to Step 1**.
 
-6. **Phase 5: Branch-Level Cold-Eyes PR Audit (Deadlock & Oscillation Guarded)**:
+6. **Phase 5: Branch-Level Cold-Eyes PR Audit (3-Tier Severity, Deadlock & Oscillation Guarded)**:
    - **0-Token Tree-Hash Check**: Run `git rev-parse HEAD^{tree}`.
      - If already in `Seen Tree Hashes` under `## Cold-Eyes Convergence State` in `task_plan.md`: log `- [Cold-Eyes] HALT: Git Tree Hash cycle detected (<hash>) -> Oscillation stopped.`, report to user, and terminate immediately.
      - Otherwise, record the hash in `Seen Tree Hashes` and increment `cold_eyes_pass = cold_eyes_pass + 1`.
    - Spawn a blind isolated reviewer with ZERO task context:
      ```bash
-     agent -p "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md or history logs. Run git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist) and audit ONLY the raw code diff for: (1) Cold Readability, (2) Blind-Spot Bugs / race conditions / hidden side effects, and (3) Macro YAGNI (cross-file duplication or unnecessary abstractions). Return CRITICAL_BLOCKERS (each prefixed with a canonical fingerprint '[file:symbol] <issue_type> — <concise description>', or None) and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
+     agent -p "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md, commit messages, or planning logs. Start with git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist). You may read surrounding code in changed files or grep callers ON DEMAND solely to verify suspected bugs/regressions and avoid false positives. Audit for: (1) Cold Readability, (2) Blind-Spot Bugs, Medium Risks (must state concrete trigger & failure mode), and caller regressions, and (3) Macro YAGNI. Return CRITICAL_BLOCKERS (prefixed '[file:symbol] <issue_type> — <description>', or None), MEDIUM_RISKS (prefixed '[file:symbol] <issue_type> — <trigger & failure mode>', or None; no pure style nitpicks), and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
      ```
-   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` and record fingerprints under `## Cold-Eyes Convergence State` in `task_plan.md`.
+   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` and record all Critical & Medium fingerprints under `## Cold-Eyes Convergence State` in `task_plan.md`.
    - **Convergence & Circuit Breaker Decision**:
-     - If `CRITICAL_BLOCKERS` is `None` AND (`cold_eyes_pass >= 2` OR `MACRO_YAGNI_SUGGESTIONS` is `None`): remove `## Cold-Eyes Convergence State`, log completion, report summary (with any advisory suggestions), and terminate cleanly.
-     - **Deadlock / Oscillation / Ceiling Check** (when `CRITICAL_BLOCKERS` exist):
-       - Halt immediately if: any fingerprint matches `Pass <cold_eyes_pass - 1>` (Deadlock), OR matches `Pass 1 .. <cold_eyes_pass - 2>` (Oscillation), OR `cold_eyes_pass >= 5` (Safety Ceiling). Log the exact reason, report to user, and terminate.
+     - If `CRITICAL_BLOCKERS` is `None` AND `MEDIUM_RISKS` is `None` AND (`cold_eyes_pass >= 2` OR `MACRO_YAGNI_SUGGESTIONS` is `None`): remove `## Cold-Eyes Convergence State`, log completion, report summary (with any advisory suggestions), and terminate cleanly.
+     - **Deadlock / Oscillation / Ceiling Check** (when `CRITICAL_BLOCKERS` or `MEDIUM_RISKS` exist):
+       - Halt immediately if: any Critical/Medium fingerprint matches `Pass <cold_eyes_pass - 1>` (Deadlock), OR matches `Pass 1 .. <cold_eyes_pass - 2>` (Oscillation), OR `cold_eyes_pass >= 5` (Safety Ceiling). Log the exact reason, report to user, and terminate.
      - **Auto-Remediation Spawn**:
-       - Pass 1: append new `- [ ]` tasks for all `CRITICAL_BLOCKERS` and high-value `MACRO_YAGNI_SUGGESTIONS`.
-       - Pass 2..4: append new `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` (ignore suggestions).
+       - Pass 1: append new `- [ ]` tasks for all `CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, and high-value `MACRO_YAGNI_SUGGESTIONS`.
+       - Pass 2..4: append new `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` (ignore `MACRO_YAGNI_SUGGESTIONS`).
        - Log spawned tasks and **loop back to Step 1**.

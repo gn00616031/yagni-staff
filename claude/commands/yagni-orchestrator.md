@@ -59,21 +59,21 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
      ```
    - Output `"[Progress] Task converged in <round> round(s) and committed"` and **loop back to Step 1**.
 
-6. **Phase 5: Branch-Level Cold-Eyes PR Audit (Deadlock & Oscillation Guarded)**:
+6. **Phase 5: Branch-Level Cold-Eyes PR Audit (3-Tier Severity, Deadlock & Oscillation Guarded)**:
    - **0-Token Tree-Hash Check**: Run `git rev-parse HEAD^{tree}` via Bash.
      - If this tree hash already exists in `Seen Tree Hashes` under `## Cold-Eyes Convergence State` in `task_plan.md`: log `- [Cold-Eyes] HALT: Git Tree Hash cycle detected (<hash>) -> Oscillation stopped.`, output summary for human review, and terminate immediately without invoking `cold-eyes-reviewer`.
      - Otherwise, record the hash in `Seen Tree Hashes` and increment `cold_eyes_pass = cold_eyes_pass + 1`.
    - Delegate to `cold-eyes-reviewer` with **zero prior context** (do NOT pass task history or `task_plan.md` content).
-   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` in `task_plan.md`, and record all `[file:symbol] <issue_type>` fingerprints under `## Cold-Eyes Convergence State`.
+   - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` in `task_plan.md`, and record all `[file:symbol] <issue_type>` fingerprints from BOTH `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` under `## Cold-Eyes Convergence State`.
    - **Convergence & Circuit Breaker Decision**:
-     - If `CRITICAL_BLOCKERS` is `None` AND (`cold_eyes_pass >= 2` OR `MACRO_YAGNI_SUGGESTIONS` is `None`):
-       - Remove `## Cold-Eyes Convergence State`, log `- [Cold-Eyes Pass <cold_eyes_pass>] Converged with 0 Critical Blockers -> Completed.`, output final summary (noting any advisory suggestions), and terminate cleanly.
-     - **Deadlock / Oscillation / Ceiling Check** (when `CRITICAL_BLOCKERS` exist):
-       - **Deadlock**: Any current blocker fingerprint semantically matches a fingerprint from `Pass <cold_eyes_pass - 1>`.
-       - **Oscillation**: Any current blocker fingerprint semantically matches a fingerprint from `Pass 1 .. <cold_eyes_pass - 2>`.
+     - If `CRITICAL_BLOCKERS` is `None` AND `MEDIUM_RISKS` is `None` AND (`cold_eyes_pass >= 2` OR `MACRO_YAGNI_SUGGESTIONS` is `None`):
+       - Remove `## Cold-Eyes Convergence State`, log `- [Cold-Eyes Pass <cold_eyes_pass>] Converged with 0 Critical/Medium Risks -> Completed.`, output final summary (noting any advisory suggestions), and terminate cleanly.
+     - **Deadlock / Oscillation / Ceiling Check** (when `CRITICAL_BLOCKERS` or `MEDIUM_RISKS` exist):
+       - **Deadlock**: Any current Critical/Medium fingerprint semantically matches a fingerprint from `Pass <cold_eyes_pass - 1>`.
+       - **Oscillation**: Any current Critical/Medium fingerprint semantically matches a fingerprint from `Pass 1 .. <cold_eyes_pass - 2>`.
        - **Safety Ceiling**: `cold_eyes_pass >= 5`.
        - If ANY of the above triggers: log `- [Cold-Eyes Pass <cold_eyes_pass>] HALT: <Deadlock 5 Ceiling Oscillation Pass |> detected on <fingerprints>.`, output summary for human review, and terminate without spawning further tasks.
      - **Auto-Remediation Spawn**:
-       - If `cold_eyes_pass == 1`: append new unchecked `- [ ]` tasks for all `CRITICAL_BLOCKERS` and high-value `MACRO_YAGNI_SUGGESTIONS` (with explicit `Target`, `Acceptance Criteria`, `Verification`).
-       - If `cold_eyes_pass` is `2..4`: append new unchecked `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` (ignore suggestions).
+       - If `cold_eyes_pass == 1`: append new unchecked `- [ ]` tasks for all `CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, and high-value `MACRO_YAGNI_SUGGESTIONS` (with explicit `Target`, `Acceptance Criteria`, `Verification`).
+       - If `cold_eyes_pass` is `2..4`: append new unchecked `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` (ignore `MACRO_YAGNI_SUGGESTIONS`).
        - Log `- [Cold-Eyes Pass <cold_eyes_pass>] Spawned <N> remediation task(s) -> Looping back to Step 1.` and **loop back to Step 1**.
