@@ -1,6 +1,6 @@
 ---
 name: yagni-runner
-description: Execute tasks from task_plan.md step-by-step obeying strict Structural Budgets, zero single-use helpers, zero untested branches/parameters, write-then-prune 20% subtraction, temp cleanup, and diff self-review.
+description: Execute tasks from task_plan.md step-by-step obeying strict Structural Budgets, zero trivial 1-5 line wrappers (allow cohesive phase helpers if CC > 10), zero untested branches/parameters, write-then-prune 20% subtraction, temp cleanup, and diff self-review.
 ---
 # YAGNI Runner
 
@@ -12,7 +12,7 @@ Read `task_plan.md` in the current project and execute the first unchecked (`- [
    - Modify ONLY the designated `Target` files and read ONLY the listed `References` files. Do NOT browse unrelated directories.
    - **Hard YAGNI Guardrails**:
      - **Structural Budget**: Strictly obey `New Production Files Allowed`, `New Interfaces/Classes Allowed`, and `New Single-Use Helpers Allowed`.
-     - **Zero Single-Use Helpers**: Keep sequential logic inline within the target function. Do NOT extract private helper functions/methods unless called 2 or more times.
+     - **Zero Trivial Wrappers**: Keep sequential logic inline within the target function. Do NOT extract private helper functions/methods unless called 2 or more times.
      - **Zero Untested Branches & Parameters**: Every added function parameter, optional config flag, or conditional branch (`if`/`else`/`switch`) must be directly exercised by the Acceptance Criteria tests. Remove speculative parameters and dead fallback branches.
 3. **Targeted Verification & Write-Then-Prune Gate**:
    - Run ONLY the specified `Verification` test command until tests pass (Green).

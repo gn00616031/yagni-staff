@@ -31,7 +31,7 @@ Act as a pragmatic Staff Engineer. Apply **Falsifiable First-Principles Thinking
 - **Data Flow**: `[Input] -> [Transform/Action] -> [Output]`
 - **New Production Files Allowed**: `0` (or explicit list of required new files)
 - **New Interfaces/Classes Allowed**: `0` (must be 0 unless >= 2 concrete implementations exist now)
-- **New Single-Use Helpers Allowed**: `0` (do not extract private functions called only once)
+- **New Single-Use Helpers Allowed**: `0` (do not extract trivial 1-5 line pass-through wrappers (allow cohesive phase helpers when CC > 10))
 - **Scope**: [Brief summary] — Do not inspect or touch unrelated directories.
 
 ## Tasks
@@ -63,3 +63,6 @@ Act as a pragmatic Staff Engineer. Apply **Falsifiable First-Principles Thinking
 - Distinguish strictly between **External Contracts** and **Security / Crash-Safety**:
   - **External Contracts (Strict Minimal Intervention)**: Do **NOT** apply extra transformations (e.g., encoding, escaping, normalizing) to fields/keys the spec did not ask to transform, and do **NOT** invent eager rejection rules that turn valid inputs into errors (e.g., defer full type resolution to the usage/schema phase rather than rejecting valid container keywords at load time).
   - **Security & Crash-Safety (Proactive Defense Allowed)**: Proactively guard against security vulnerabilities (e.g., path traversal, injection), resource leaks, and unhandled runtime/I/O crashes (e.g., empty-file `EOFError`, null dereferences) **as long as they do not alter outputs for valid inputs**.
+
+## Required Metadata in `task_plan.md`
+- Always include `- **Original Spec**: <path_to_spec_file_or_verbatim_requirement>` at the top of `task_plan.md` so Phase 5 Cold-Eyes can audit directly against the verbatim spec.

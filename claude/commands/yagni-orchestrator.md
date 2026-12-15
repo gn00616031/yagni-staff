@@ -63,7 +63,7 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
    - **0-Token Tree-Hash Check**: Run `git rev-parse HEAD^{tree}` via Bash.
      - If this tree hash already exists in `Seen Tree Hashes` under `## Cold-Eyes Convergence State` in `task_plan.md`: log `- [Cold-Eyes] HALT: Git Tree Hash cycle detected (<hash>) -> Oscillation stopped.`, output summary for human review, and terminate immediately without invoking `cold-eyes-reviewer`.
      - Otherwise, record the hash in `Seen Tree Hashes` and increment `cold_eyes_pass = cold_eyes_pass + 1`.
-   - Delegate to `cold-eyes-reviewer` with **zero prior context** (do NOT pass task history or `task_plan.md` content).
+   - Extract `<ORIGINAL_SPEC_PATH>` from the `Original Spec` field in `task_plan.md`, then delegate to `cold-eyes-reviewer` with **ONLY `<ORIGINAL_SPEC_PATH>` and zero prior context** (do NOT pass task history or `task_plan.md` content).
    - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` in `task_plan.md`, and record all `[file:symbol] <issue_type>` fingerprints from BOTH `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` under `## Cold-Eyes Convergence State`.
    - **Convergence & Circuit Breaker Decision**:
      - If `CRITICAL_BLOCKERS` is `None` AND `MEDIUM_RISKS` is `None` AND (`cold_eyes_pass >= 2` OR `MACRO_YAGNI_SUGGESTIONS` is `None`):

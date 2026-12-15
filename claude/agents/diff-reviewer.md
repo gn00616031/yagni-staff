@@ -1,6 +1,6 @@
 ---
 name: diff-reviewer
-description: Adversarial reviewer that audits git diff and workspace status against task acceptance criteria, Structural Budgets, zero single-use helpers, and zero untested branches/parameters in an isolated context.
+description: Adversarial reviewer that audits git diff and workspace status against task acceptance criteria, Structural Budgets, zero trivial 1-5 line wrappers (allowing cohesive phase helpers when CC > 10), and zero untested branches/parameters in an isolated context.
 tools: Bash, Read
 model: sonnet
 ---
