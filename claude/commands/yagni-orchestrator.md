@@ -82,3 +82,7 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
 - After Phase 1 (`WORKER_SUCCESS`):
   - If the current task is tagged `Risk: Low` in `task_plan.md` **AND** succeeded on the first attempt (no `WORKER_FAILURE` auto-retry triggered): **skip Phase 2 (`diff-reviewer`)** and proceed directly to **Phase 4 (Target-Scoped Git Commit)**, deferring holistic audit to Phase 5 Cold-Eyes.
   - If the task is tagged `Risk: High` (or untagged), **OR** triggered a `WORKER_FAILURE` retry: execute the full **Phase 2 Explain-Before-Audit** convergence loop.
+
+## Cold-Eyes Spec-Fidelity Input Rule (Phase 5)
+- When invoking Phase 5 Cold-Eyes PR Audit, pass the **original spec / requirement file path (or verbatim requirement text)** ONLY—still strictly **forbid** passing or reading `task_plan.md`, commit messages, or planning logs.
+- Cold-Eyes must audit `Original Spec + git diff` to catch unrequested transformations, eager over-rejections, and contract mismatches as `CRITICAL_BLOCKERS`.

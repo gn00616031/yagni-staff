@@ -57,3 +57,8 @@ Act as a pragmatic Staff Engineer. Apply **Falsifiable First-Principles Thinking
 ## Complexity & Risk Guardrails
 - **Zero Trivial Wrappers (Anti-Over-Inlining)**: Forbid 1–5 line pass-through wrappers, single-implementation interfaces, and speculative factories. However, **explicitly allow single-use cohesive functions** when isolating distinct logical phases (e.g., CLI parsing, AST scanning, formatting) or subcommands. Never pack > ~10 decision branches (CC > 10) into a single monolithic function.
 - **Task Risk Tagging**: Tag every task in `task_plan.md` with `Risk: Low` (isolated small module, simple field/flag addition, straightforward localized change) or `Risk: High` (core algorithm, multi-file refactor, state/concurrency logic, or public API change).
+
+## Minimal Intervention Principle (Spec-Fidelity)
+- When filling out `Decisions` for boundaries not explicitly mandated by the spec, default to **minimal intervention**:
+  - Do **NOT** apply extra transformations (e.g., encoding, escaping, normalizing) to fields/keys the spec did not ask to transform.
+  - Do **NOT** invent eager validation or rejection rules for valid syntax/inputs the spec does not explicitly require rejecting (e.g., defer full type resolution to the actual usage/schema phase rather than eagerly rejecting container keywords or unused aliases at load time).

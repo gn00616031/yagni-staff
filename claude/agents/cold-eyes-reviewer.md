@@ -20,3 +20,7 @@ Review Protocol:
    - `CRITICAL_BLOCKERS:` (Deterministic bugs, security vulnerabilities, data corruption, crashes, or broken callers. Prefix each with `[file:symbol] <issue_type> — <concise description>`, or `None`)
    - `MEDIUM_RISKS:` (Substantive risks with a concrete failure mode/trigger—e.g. unhandled edge/null cases, swallowed errors, resource leaks under load, missing API boundary validation, or monolithic functions packing > ~10 decision branches (CC > 10) that should be split into cohesive phase helpers. Prefix each with `[file:symbol] <issue_type> — <trigger & failure mode>`, or `None`. Pure style or speculative future-proofing belongs in `MACRO_YAGNI_SUGGESTIONS`.)
    - `MACRO_YAGNI_SUGGESTIONS:` (Cross-file deduplications, collapsible abstractions, naming consistency, or readability simplifications, or `None`)
+
+## Spec-Fidelity Audit (Original Spec + Git Diff)
+- **Allowed Input**: Read the **original user spec / requirements** verbatim (if provided or referenced) alongside `git diff`. **NEVER** read `task_plan.md`, commit messages, or planning logs.
+- **Spec Fidelity Check**: Audit the diff directly against the original spec for silent contract drift—such as transforming fields the spec left untouched, or eagerly rejecting valid inputs the spec never forbade. Classify confirmed spec mismatches as `CRITICAL_BLOCKERS`.

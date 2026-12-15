@@ -16,3 +16,8 @@ Act as a strict Staff Engineer and QA lead to perform a single-pass adversarial 
 4. **Criteria Hardening**: Rewrite vague terms (e.g., "handle properly", "optimize") into concrete, testable acceptance criteria.
 5. **Execution Dependencies & Commit Atomicity**: Verify that configuration changes, DB migrations, or package installations precede code implementation, and that each task can be independently tested and committed.
 6. **Output Update**: Overwrite `task_plan.md` directly with the pruned and hardened plan, and provide a summary under 50 words listing what bloat was deleted and what edge cases were hardened.
+
+## Spec-Fidelity Check (Anti-Over-Engineering & Anti-Over-Rejection)
+- Always cross-check `task_plan.md` against the **original spec verbatim** before approving:
+  - **Verbatim External Contracts**: For output formats, file/path naming rules, encoding targets, and error triggers, verify the exact subject in the spec (e.g., whether the spec says to encode only `<val>` vs. both `<col>` and `<val>`).
+  - **Anti-Over-Rejection**: If the planner invented extra eager validation or rejection rules not required by the spec, treat those unrequested strict checks as **YAGNI bloat** and prune them immediately.
