@@ -91,7 +91,7 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
      - Otherwise, record the hash in `Seen Tree Hashes` and increment `cold_eyes_pass = cold_eyes_pass + 1`.
    - Spawn a blind isolated reviewer with ZERO task context:
      ```bash
-     codex exec --sandbox read-only "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md, commit messages, or planning logs. Start with git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist). You may read surrounding code in changed files or grep callers ON DEMAND solely to verify suspected bugs/regressions and avoid false positives. Audit for: (1) Cold Readability, (2) Blind-Spot Bugs, Medium Risks (must state concrete trigger & failure mode), and caller regressions, and (3) Macro YAGNI. Return CRITICAL_BLOCKERS (prefixed '[file:symbol] <issue_type> — <description>', or None), MEDIUM_RISKS (prefixed '[file:symbol] <issue_type> — <trigger & failure mode>', or None; no pure style nitpicks), and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
+     codex exec --sandbox read-only "You are a cold-eyes senior PR reviewer with ZERO prior context. Strictly DO NOT read task_plan.md, commit messages, or planning logs. Start with git diff main...HEAD (fallback to master...HEAD or develop...HEAD if main does not exist). You may read surrounding code in changed files or grep callers ON DEMAND solely to verify suspected bugs/regressions and avoid false positives. Audit for: (1) Cold Readability, (2) Blind-Spot Bugs, Medium Risks (must state concrete trigger & failure mode, including monolithic functions (CC > 10) caused by over-inlining), and caller regressions, and (3) Macro YAGNI. Return CRITICAL_BLOCKERS (prefixed '[file:symbol] <issue_type> — <description>', or None), MEDIUM_RISKS (prefixed '[file:symbol] <issue_type> — <trigger & failure mode>', or None; no pure style nitpicks), and MACRO_YAGNI_SUGGESTIONS (bulleted list or None)."
      ```
    - Record findings under `## Cold-Eyes PR Audit (Pass <cold_eyes_pass>)` and record all Critical & Medium fingerprints under `## Cold-Eyes Convergence State` in `task_plan.md`.
    - **Convergence & Circuit Breaker Decision**:
@@ -102,3 +102,8 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
        - Pass 1: append new `- [ ]` tasks for all `CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, and high-value `MACRO_YAGNI_SUGGESTIONS`.
        - Pass 2..4: append new `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` (ignore `MACRO_YAGNI_SUGGESTIONS`).
        - Log spawned tasks and **loop back to Step 1**.
+
+## Fast-Path Commit Rule (Risk-Tiered Routing)
+- After Phase 1 (`WORKER_SUCCESS`):
+  - If the current task is tagged `Risk: Low` in `task_plan.md` **AND** succeeded on the first attempt (no `WORKER_FAILURE` auto-retry triggered): **skip Phase 2 (`diff-reviewer`)** and proceed directly to **Phase 4 (Target-Scoped Git Commit)**, deferring holistic audit to Phase 5 Cold-Eyes.
+  - If the task is tagged `Risk: High` (or untagged), **OR** triggered a `WORKER_FAILURE` retry: execute the full **Phase 2 Explain-Before-Audit** convergence loop.

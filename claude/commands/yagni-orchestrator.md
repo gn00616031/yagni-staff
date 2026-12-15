@@ -77,3 +77,8 @@ Repeat until all items in `task_plan.md` are marked complete (`- [x]`) and Phase
        - If `cold_eyes_pass == 1`: append new unchecked `- [ ]` tasks for all `CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, and high-value `MACRO_YAGNI_SUGGESTIONS` (with explicit `Target`, `Acceptance Criteria`, `Verification`).
        - If `cold_eyes_pass` is `2..4`: append new unchecked `- [ ]` tasks ONLY for `CRITICAL_BLOCKERS` and `MEDIUM_RISKS` (ignore `MACRO_YAGNI_SUGGESTIONS`).
        - Log `- [Cold-Eyes Pass <cold_eyes_pass>] Spawned <N> remediation task(s) -> Looping back to Step 1.` and **loop back to Step 1**.
+
+## Fast-Path Commit Rule (Risk-Tiered Routing)
+- After Phase 1 (`WORKER_SUCCESS`):
+  - If the current task is tagged `Risk: Low` in `task_plan.md` **AND** succeeded on the first attempt (no `WORKER_FAILURE` auto-retry triggered): **skip Phase 2 (`diff-reviewer`)** and proceed directly to **Phase 4 (Target-Scoped Git Commit)**, deferring holistic audit to Phase 5 Cold-Eyes.
+  - If the task is tagged `Risk: High` (or untagged), **OR** triggered a `WORKER_FAILURE` retry: execute the full **Phase 2 Explain-Before-Audit** convergence loop.

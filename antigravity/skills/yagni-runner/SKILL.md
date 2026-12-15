@@ -31,3 +31,7 @@ Read `task_plan.md` in the current project and execute the first unchecked (`- [
    - Output a concise report under 50 words containing modified `Target` files, test PASS status, and the explicit signal `WORKER_SUCCESS`.
    - If tests fail or criteria cannot be met, output `WORKER_FAILURE` with error details.
 6. **Single-Step Constraint**: Execute strictly ONE task per invocation and exit immediately upon completion.
+
+## Anti-Over-Inlining Rule
+- **Zero Trivial Wrappers, NOT Zero Cohesive Functions**: Delete 1–5 line pass-through wrappers and single-implementation abstractions, but **DO split cohesive single-use helpers** for distinct phases (parsing, validation, dispatch, formatting).
+- **Complexity Ceiling**: If a function accumulates more than ~10 decision branches (CC > 10) or mixes multiple responsibilities, **STOP inlining** and decompose it into cohesive phase-level functions.

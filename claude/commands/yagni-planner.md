@@ -47,3 +47,7 @@ Act as a pragmatic Staff Engineer. Apply **Falsifiable First-Principles Thinking
   - Acceptance Criteria:
     - [ ] Fulfill functional logic within Structural Budget with zero untested branches or speculative parameters, passing all Task 1 tests (Green)
 ```
+
+## Complexity & Risk Guardrails
+- **Zero Trivial Wrappers (Anti-Over-Inlining)**: Forbid 1–5 line pass-through wrappers, single-implementation interfaces, and speculative factories. However, **explicitly allow single-use cohesive functions** when isolating distinct logical phases (e.g., CLI parsing, AST scanning, formatting) or subcommands. Never pack > ~10 decision branches (CC > 10) into a single monolithic function.
+- **Task Risk Tagging**: Tag every task in `task_plan.md` with `Risk: Low` (isolated small module, simple field/flag addition, straightforward localized change) or `Risk: High` (core algorithm, multi-file refactor, state/concurrency logic, or public API change).

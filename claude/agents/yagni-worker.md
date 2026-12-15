@@ -30,3 +30,7 @@ Execution Rules:
    - If tests fail or cannot satisfy criteria:
      `STATUS: WORKER_FAILURE`
      `ERROR: <Failing message or reason test>`
+
+## Anti-Over-Inlining Rule
+- **Zero Trivial Wrappers, NOT Zero Cohesive Functions**: Delete 1–5 line pass-through wrappers and single-implementation abstractions, but **DO split cohesive single-use helpers** for distinct phases (parsing, validation, dispatch, formatting).
+- **Complexity Ceiling**: If a function accumulates more than ~10 decision branches (CC > 10) or mixes multiple responsibilities, **STOP inlining** and decompose it into cohesive phase-level functions.
