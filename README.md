@@ -26,8 +26,13 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
    - Stages strictly the task's `Target` and test files, commits cleanly, updates `task_plan.md`, and advances to the next task.
 5. **Phase 3: Branch-Level Cold-Eyes PR Audit** (`cold-eyes-reviewer`)
    - Runs **blind to `task_plan.md`, commit messages, and planning history**, auditing only **`Original Spec` + `git diff <base>...HEAD`** with on-demand `Read`/`Grep` of callers and surrounding code.
-   - Outputs 3-tier severity findings (`CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, `MACRO_YAGNI_SUGGESTIONS`) and spawns remediation tasks until converged.
-   - Protected against infinite loops by **0-token Git Tree-Hash cycle detection**, **blocker-fingerprint Deadlock & Oscillation detection**, and a **Pass 5 safety ceiling**.
+   - Outputs 3-tier severity findings (`CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, `MACRO_YAGNI_SUGGESTIONS`) plus non-blocking **`SPEC_AMBIGUITIES`** surfaced strictly for human decision.
+   - Tracks blockers by **repro-trigger fingerprints** (`[file:symbol] <issue_type> | trigger: <minimal repro input>`) and separates true regressions from incomplete fixes:
+     - **0-Token Tree-Hash Check**: Halts immediately if `git rev-parse HEAD^{tree}` repeats a prior pass (exact oscillation).
+     - **Regression (`HALT`)**: Halts when a previously recorded `trigger` reproduces on current `HEAD` or a remediation commit is reverted.
+     - **Incomplete Fix (`REOPENED(k)`)**: When the same `[file:symbol] <issue_type>` reappears with a **new** `trigger`, spawns one consolidated root-cause task carrying all prior triggers instead of halting prematurely; halts only if the same fingerprint reaches **`REOPENED(2)`**.
+     - **Safety Ceiling**: Hard stop at Pass 5.
+   - **Spec-General Remediation**: Spawned tasks must state the general rule from `Original Spec` (turning reviewer triggers into regression tests alongside broader boundary cases), and when an input is valid per spec, fix the underlying behavior rather than merely refining an error message.
 
 ---
 
@@ -37,7 +42,9 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
 | :--- | :--- |
 | **Zero Trivial Wrappers & `CC <= 10` Ceiling** | Forbids 1–5 line pass-through wrappers and single-implementation abstractions, while explicitly allowing cohesive phase-level helpers so functions never bloat past ~10 decision branches (`CC > 10`). |
 | **Minimal Intervention (Spec-Fidelity)** | **External contracts**: strict minimal intervention—never transform untouched fields or invent eager rejections for valid inputs. **Security & crash-safety**: proactive defense allowed as long as valid-input outputs remain unchanged. |
+| **Literal Spec Precedence (`SPEC_AMBIGUITIES`)** | When code follows the `Original Spec` literally, suggestions requiring deviation from explicit spec text or resolving inherent spec ambiguities are forbidden from `CRITICAL_BLOCKERS` / `MEDIUM_RISKS` and routed to non-blocking `SPEC_AMBIGUITIES`. |
 | **Test Integrity (Anti-Cheating)** | Audits test diffs and branches in Phase 3 Cold-Eyes; weakened assertions, deleted/skipped tests, mocked-away core logic, or hardcoded test-specific bypasses are flagged as `CRITICAL_BLOCKERS`. |
+| **Repro-Based Convergence & Spec-General Fixes** | Uses `[file:symbol] <issue_type> | trigger: <minimal repro input>` fingerprints to distinguish true `Regression` (`HALT`) from `Incomplete Fix` (`REOPENED(k)` up to `REOPENED(2)`), with acceptance criteria anchored to the general spec rule. |
 | **Strict Role Boundaries** | `yagni-planner` stops after writing `task_plan.md`; `yagni-worker` / `yagni-runner` never checks off tasks or runs `git commit`; `yagni-orchestrator` never writes feature code directly. |
 
 ---
