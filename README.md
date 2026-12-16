@@ -20,7 +20,7 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
 2. **Step 0: Pre-Flight Branch Protection** (`yagni-orchestrator`)
    - Automatically branches off `main`, `master`, or `develop` into `feat/<slug>` so branch-level PR diffs are never empty.
 3. **Phase 1: Isolated Worker Execution** (`yagni-worker` / `yagni-runner`)
-   - Executes one unchecked task at a time in an isolated context, enforcing a **20% Write-Then-Prune pass** and modified-files-only **Auto Format**.
+   - Executes one unchecked task at a time in an isolated context, enforcing a **single-pass clean implementation** (no extra post-green prune-and-retest cycle) and modified-files-only **Auto Format**.
    - On `STATUS: WORKER_FAILURE`, automatically records blockers in `## Active Task Handoff` and runs up to 2 clean `PATCH-ONLY` self-repair retries while preserving locked behaviors.
 4. **Phase 2: Target-Scoped Git Commit** (`yagni-orchestrator`)
    - Stages strictly the task's `Target` and test files, commits cleanly, updates `task_plan.md`, and advances to the next task.
@@ -30,7 +30,7 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
    - Tracks blockers by **repro-trigger fingerprints** (`[file:symbol] <issue_type> | trigger: <minimal repro input>`) and separates true regressions from incomplete fixes:
      - **0-Token Tree-Hash Check**: Halts immediately if `git rev-parse HEAD^{tree}` repeats a prior pass (exact oscillation).
      - **Regression (`HALT`)**: Halts when a previously recorded `trigger` reproduces on current `HEAD` or a remediation commit is reverted.
-     - **Incomplete Fix (`REOPENED(k)`)**: When the same `[file:symbol] <issue_type>` reappears with a **new** `trigger`, spawns one consolidated root-cause task carrying all prior triggers instead of halting prematurely; halts only if the same fingerprint reaches **`REOPENED(2)`**.
+     - **Incomplete Fix (`REOPENED(k)`)**: When the same `[file:symbol] <issue_type>` reappears with a **new** `trigger`, bundles all actionable findings from that pass into one consolidated remediation task (1 Pass = 1 Worker) carrying all prior triggers instead of halting prematurely; halts only if the same fingerprint reaches **`REOPENED(2)`**.
      - **Safety Ceiling**: Hard stop at Pass 5.
    - **Spec-General Remediation**: Spawned tasks must state the general rule from `Original Spec` (turning reviewer triggers into regression tests alongside broader boundary cases), and when an input is valid per spec, fix the underlying behavior rather than merely refining an error message.
 
