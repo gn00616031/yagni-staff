@@ -1,104 +1,84 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="yagni-staff logo" width="120" />
+</p>
+
 # yagni-staff
 
-A pragmatic Staff Engineer workflow for **Google Antigravity**, **Claude Code**, **OpenAI Codex CLI**, and **Cursor**—built on Falsifiable First-Principles Thinking, structural budgets, Deletion Tests, isolated token execution, and diff-gated commits.
+A multi-platform, subtractive AI agent workflow and skill suite built around **First-Principles YAGNI**, **Spec-Fidelity**, and a **3-phase closed-loop convergence pipeline**.
 
-## Core Mechanisms
-1. **Falsifiable First-Principles & Structural Budgets**: Every plan traces the exact physical `Data Flow` and enforces hard caps on `New Production Files Allowed`, `New Interfaces/Classes Allowed`, and `New Single-Use Helpers Allowed`.
-2. **Reverse Burden of Proof & Deletion Test**: Each task must justify `Purpose & Why Necessary` and `Why Not Simpler`. `yagni-reviewer` executes an adversarial Deletion Test to prune 30%–50% of speculative abstractions before code is written.
-3. **Hard Worker Guardrails & 20% Subtraction Pass**: Enforces zero single-use private helpers, zero untested branches or speculative parameters, and a mandatory write-then-prune 20% subtraction pass after tests turn green.
-4. **Integration Test First**: Enforces Red-Green integration test verification prior to implementation.
-5. **Token & Context Isolation**: Delegates single-task implementation and adversarial diff reviews to isolated sub-processes/subagents so the main thread never bloats.
-6. **Git `feature/` Branch Safety & Target-Scoped Commits**: Automatically switches off protected branches (`main`/`master`/`develop`) to a `feature/*` branch, commits strictly designated `Target` files per task (excluding `task_plan.md` and temp scripts), and safely stashes failed attempts without losing work.
+Supports **Claude Code**, **Google Antigravity**, **Codex CLI**, and **Cursor**.
 
-## Quick Install
+---
 
-### Option 1: Claude Code Plugin Marketplace (Native)
-```bash
-/plugin marketplace add gn00616031/yagni-staff
-/plugin install yagni-staff@yagni-staff
-```
+## Architecture: Streamlined 3-Phase Closed Loop
 
-### Option 2: Cursor (GitHub Import & Cursor Plugin Manifest)
-This repository includes `.cursor-plugin/plugin.json` and standard `SKILL.md` definitions:
-- **Via Cursor Settings**: Open **Cursor Settings → Rules & Commands → Add Rule / Skill (Remote / GitHub)** and paste `[https://github.com/gn00616031/yagni-staff](https://github.com/gn00616031/yagni-staff)`.
-- **Via Universal Skills CLI**: Run `npx skills add gn00616031/yagni-staff` and select **Cursor** (installs directly to `~/.cursor/skills/`).
+Instead of paying redundant token overhead on per-task diff reviews that inherit planner bias, `yagni-staff` runs a lean execution loop anchored by a blind branch-level PR audit:
 
-### Option 3: Universal Agent Skills CLI (`skills.sh` — Cursor / Codex / Antigravity / Claude)
-```bash
-# Preview available skills
-npx skills add gn00616031/yagni-staff --list
+1. **Plan & Pre-Execution Audit** (`yagni-planner` -> `yagni-reviewer`)
+   - Translates requirements into a minimal `task_plan.md` with an explicit **Dual-Mode `Original Spec`** field (spec file path or verbatim ad-hoc prompt—never blank or `N/A`).
+   - `yagni-reviewer` cross-checks `task_plan.md` verbatim against the original spec to prune YAGNI bloat and unrequested eager rejections before any code is written.
+2. **Step 0: Pre-Flight Branch Protection** (`yagni-orchestrator`)
+   - Automatically branches off `main`, `master`, or `develop` into `feat/<slug>` so branch-level PR diffs are never empty.
+3. **Phase 1: Isolated Worker Execution** (`yagni-worker` / `yagni-runner`)
+   - Executes one unchecked task at a time in an isolated context, enforcing a **20% Write-Then-Prune pass** and modified-files-only **Auto Format**.
+   - On `STATUS: WORKER_FAILURE`, automatically records blockers in `## Active Task Handoff` and runs up to 2 clean `PATCH-ONLY` self-repair retries while preserving locked behaviors.
+4. **Phase 2: Target-Scoped Git Commit** (`yagni-orchestrator`)
+   - Stages strictly the task's `Target` and test files, commits cleanly, updates `task_plan.md`, and advances to the next task.
+5. **Phase 3: Branch-Level Cold-Eyes PR Audit** (`cold-eyes-reviewer`)
+   - Runs **blind to `task_plan.md`, commit messages, and planning history**, auditing only **`Original Spec` + `git diff <base>...HEAD`** with on-demand `Read`/`Grep` of callers and surrounding code.
+   - Outputs 3-tier severity findings (`CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, `MACRO_YAGNI_SUGGESTIONS`) and spawns remediation tasks until converged.
+   - Protected against infinite loops by **0-token Git Tree-Hash cycle detection**, **blocker-fingerprint Deadlock & Oscillation detection**, and a **Pass 5 safety ceiling**.
 
-# Install interactively
-npx skills add gn00616031/yagni-staff
-```
+---
 
-### Option 4: One-Line Shell Installer (All Platforms + Global Gitignore)
-Install for all supported tools (**Antigravity**, **Claude Code**, **Codex CLI**, and **Cursor**):
-```bash
+## Core Guardrails
+
+| Guardrail | Rule |
+| :--- | :--- |
+| **Zero Trivial Wrappers & `CC <= 10` Ceiling** | Forbids 1–5 line pass-through wrappers and single-implementation abstractions, while explicitly allowing cohesive phase-level helpers so functions never bloat past ~10 decision branches (`CC > 10`). |
+| **Minimal Intervention (Spec-Fidelity)** | **External contracts**: strict minimal intervention—never transform untouched fields or invent eager rejections for valid inputs. **Security & crash-safety**: proactive defense allowed as long as valid-input outputs remain unchanged. |
+| **Test Integrity (Anti-Cheating)** | Audits test diffs and branches in Phase 3 Cold-Eyes; weakened assertions, deleted/skipped tests, mocked-away core logic, or hardcoded test-specific bypasses are flagged as `CRITICAL_BLOCKERS`. |
+| **Strict Role Boundaries** | `yagni-planner` stops after writing `task_plan.md`; `yagni-worker` / `yagni-runner` never checks off tasks or runs `git commit`; `yagni-orchestrator` never writes feature code directly. |
+
+---
+
+## Platform Layout
+
+| Platform | Location | Components |
+| :--- | :--- | :--- |
+| **Claude Code** | `claude/commands/`, `claude/agents/` | Commands: `yagni-planner`, `yagni-reviewer`, `yagni-orchestrator`<br>Agents (`model: opus`): `yagni-worker`, `cold-eyes-reviewer` |
+| **Google Antigravity** | `antigravity/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
+| **Codex CLI** | `codex/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
+| **Cursor** | `cursor/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
+
+---
+
+## Installation
+
+### Option 1: Shell Installer
+
+~~~~bash
 curl -fsSL https://raw.githubusercontent.com/gn00616031/yagni-staff/main/install.sh | bash
-```
+~~~~
 
-Install for a specific tool only:
-```bash
-curl -fsSL https://raw.githubusercontent.com/gn00616031/yagni-staff/main/install.sh | bash -s -- antigravity
-curl -fsSL https://raw.githubusercontent.com/gn00616031/yagni-staff/main/install.sh | bash -s -- claude
-curl -fsSL https://raw.githubusercontent.com/gn00616031/yagni-staff/main/install.sh | bash -s -- codex
-curl -fsSL https://raw.githubusercontent.com/gn00616031/yagni-staff/main/install.sh | bash -s -- cursor
-```
+Or from a local clone:
 
-## Workflow
+~~~~bash
+git clone https://github.com/gn00616031/yagni-staff.git
+cd yagni-staff
+./install.sh
+~~~~
 
-<table>
-  <thead>
-    <tr>
-      <th align="left">Step</th>
-      <th align="left">Google Antigravity</th>
-      <th align="left">Claude Code</th>
-      <th align="left">OpenAI Codex CLI</th>
-      <th align="left">Cursor</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>1. Plan</strong></td>
-      <td><code>@yagni-planner</code></td>
-      <td><code>/yagni-planner &lt;req&gt;</code></td>
-      <td><code>$yagni-planner &lt;req&gt;</code></td>
-      <td><code>/yagni-planner &lt;req&gt;</code></td>
-    </tr>
-    <tr>
-      <td><strong>2. Audit Plan</strong></td>
-      <td><code>@yagni-reviewer</code></td>
-      <td><code>/yagni-reviewer</code></td>
-      <td><code>$yagni-reviewer</code></td>
-      <td><code>/yagni-reviewer</code></td>
-    </tr>
-    <tr>
-      <td><strong>3. Human Review</strong></td>
-      <td colspan="4"><em>You’re in control—bring your judgment to refine and approve what matters most.</em></td>
-    </tr>
-    <tr>
-      <td><strong>4. Execute Loop</strong></td>
-      <td><code>@yagni-orchestrator</code></td>
-      <td><code>/yagni-orchestrator</code></td>
-      <td><code>$yagni-orchestrator</code></td>
-      <td><code>/yagni-orchestrator</code></td>
-    </tr>
-  </tbody>
-</table>
+### Option 2: `npx skills`
 
-> **Note for Claude Code Marketplace users**: When installed via `/plugin install`, invoke commands with the plugin namespace: `/yagni-staff:yagni-planner`, `/yagni-staff:yagni-reviewer`, and `/yagni-staff:yagni-orchestrator`.
+~~~~bash
+npx skills add gn00616031/yagni-staff
+~~~~
 
-## Repository Structure
+---
 
-```text
-yagni-staff/
-├── .claude-plugin/marketplace.json   # Claude Code native Plugin Marketplace manifest
-├── .cursor-plugin/plugin.json        # Cursor plugin manifest
-├── skills/                           # Top-level Agent Skills entry for `npx skills add`
-├── antigravity/skills/               # Google Antigravity SKILL.md definitions
-├── claude/                           # Claude Code commands & isolated subagents
-├── codex/skills/                     # OpenAI Codex CLI SKILL.md definitions
-├── cursor/skills/                    # Cursor SKILL.md definitions
-└── install.sh                        # Cross-platform installer & global gitignore setup
-```
+## Quick Start
+
+1. **Generate the plan**: invoke `yagni-planner` with a spec file path or direct prompt to generate `task_plan.md`.
+2. **Audit the plan**: invoke `yagni-reviewer` to verify Spec-Fidelity and prune speculative bloat.
+3. **Run the closed loop**: invoke `yagni-orchestrator` to execute tasks, commit cleanly, and converge through the Cold-Eyes PR Audit.
