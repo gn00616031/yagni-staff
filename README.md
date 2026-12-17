@@ -20,12 +20,12 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
 2. **Step 0: Pre-Flight Branch Protection** (`yagni-orchestrator`)
    - Automatically branches off `main`, `master`, or `develop` into `feat/<slug>` so branch-level PR diffs are never empty.
 3. **Phase 1: Isolated Worker Execution** (`yagni-worker` / `yagni-runner`)
-   - Executes one unchecked task at a time in an isolated context with a **single-pass clean implementation** (no extra post-green prune-and-retest cycle) and modified-files-only **Auto Format**.
+   - Executes one unchecked task at a time in an isolated context with a **single-pass clean implementation** (no extra post-green prune-and-retest cycle) and modified-files-only **Auto Format**, and concise status output (<= 5 lines on success).
    - On `STATUS: WORKER_FAILURE`, automatically records blockers in `## Active Task Handoff` and runs up to 2 clean `PATCH-ONLY` self-repair retries while preserving locked behaviors.
 4. **Phase 2: Target-Scoped Git Commit** (`yagni-orchestrator`)
    - Stages strictly the task's `Target` and test files, commits cleanly, updates `task_plan.md`, and advances to the next task.
 5. **Phase 3: Branch-Level Cold-Eyes PR Audit** (`cold-eyes-reviewer`)
-   - Runs **blind to `task_plan.md`, commit messages, and planning history**, auditing only **`Original Spec` + `git diff <base>...HEAD`** with on-demand `Read`/`Grep` of callers and surrounding code.
+   - Runs **blind to `task_plan.md`, commit messages, and planning history**, auditing only **`Original Spec` + filtered `git diff <base>...HEAD`** (excluding lockfiles and minified files) with on-demand `Read`/`Grep` of callers and surrounding code.
    - Outputs 3-tier severity findings (`CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, `MACRO_YAGNI_SUGGESTIONS`) plus non-blocking **`SPEC_AMBIGUITIES`** surfaced strictly for human decision.
    - Enforces **Spec Violation Precedence** (any violation of an explicit functional OR non-functional spec constraint—including memory caps, streaming/large-input requirements, complexity bounds, and resource cleanup—is ALWAYS `CRITICAL_BLOCKERS`, never downgraded to `MEDIUM_RISKS`), **Pass 2+ `Last Audit SHA` Attribution**, and **Single-Batch Remediation (`1 Pass = 1 Worker`)**:
      - **Pass 1**: Bundles all `CRITICAL_BLOCKERS`, `MEDIUM_RISKS`, and high-value `MACRO_YAGNI_SUGGESTIONS` into one consolidated remediation task and records `Last Audit SHA`.
@@ -58,7 +58,7 @@ Instead of paying redundant token overhead on per-task diff reviews that inherit
 
 | Platform | Location | Components |
 | :--- | :--- | :--- |
-| **Claude Code** | `claude/commands/`, `claude/agents/` | Commands: `yagni-planner`, `yagni-reviewer`, `yagni-orchestrator`<br>Agents (`model: opus`): `yagni-worker`, `cold-eyes-reviewer` |
+| **Claude Code** | `claude/commands/`, `claude/agents/` | Commands: `yagni-planner`, `yagni-reviewer`, `yagni-orchestrator`<br>Agents: `yagni-worker` (`model: sonnet`), `cold-eyes-reviewer` (`model: opus`) |
 | **Google Antigravity** | `antigravity/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
 | **Codex CLI** | `codex/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
 | **Cursor** | `cursor/skills/` | `yagni-planner`, `yagni-reviewer`, `yagni-runner`, `yagni-orchestrator` |
